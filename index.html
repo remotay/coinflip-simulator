@@ -1,0 +1,1086 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>Coin Flip Bankroll Simulator</title>
+<style>
+  :root{
+    --bg-0:#070a12;
+    --bg-1:#0b1020;
+    --panel:rgba(255,255,255,.035);
+    --panel-2:rgba(255,255,255,.055);
+    --line:rgba(255,255,255,.09);
+    --line-2:rgba(255,255,255,.14);
+    --text:#e9edf7;
+    --muted:#8d97b0;
+    --dim:#5f6980;
+    --green:#34d399;
+    --green-d:#0f7a5a;
+    --red:#fb5c72;
+    --red-d:#8c2338;
+    --gold:#fbbf24;
+    --blue:#6ea8fe;
+    --violet:#a78bfa;
+    --r:16px;
+    --mono:ui-monospace,"SF Mono",SFMono-Regular,"JetBrains Mono","Cascadia Mono",Menlo,Consolas,monospace;
+    --sans:system-ui,-apple-system,"Segoe UI",Inter,Roboto,Helvetica,Arial,sans-serif;
+  }
+
+  *{box-sizing:border-box}
+  html,body{height:100%}
+  body{
+    margin:0;
+    font-family:var(--sans);
+    color:var(--text);
+    background:
+      radial-gradient(1200px 700px at 12% -8%, #16224a 0%, transparent 60%),
+      radial-gradient(1000px 620px at 92% 6%, #1a2340 0%, transparent 58%),
+      radial-gradient(900px 700px at 50% 115%, #10203a 0%, transparent 60%),
+      linear-gradient(180deg,var(--bg-1),var(--bg-0));
+    background-attachment:fixed;
+    -webkit-font-smoothing:antialiased;
+    font-size:15px;
+    line-height:1.45;
+  }
+  .num{font-variant-numeric:tabular-nums;font-feature-settings:"tnum" 1}
+
+  /* ---------- layout ---------- */
+  .wrap{max-width:1440px;margin:0 auto;padding:22px 22px 40px}
+  header{display:flex;align-items:center;gap:14px;margin-bottom:20px;flex-wrap:wrap}
+  .brand{display:flex;align-items:center;gap:12px}
+  .mark{
+    width:38px;height:38px;border-radius:12px;flex:none;
+    background:linear-gradient(145deg,#fde68a,#f59e0b 55%,#b45309);
+    box-shadow:0 6px 20px rgba(245,158,11,.32), inset 0 1px 0 rgba(255,255,255,.55);
+    display:grid;place-items:center;font-weight:800;color:#3b2607;font-size:17px;
+  }
+  h1{font-size:17px;margin:0;letter-spacing:-.01em;font-weight:650}
+  .sub{font-size:12.5px;color:var(--muted);margin-top:1px}
+  .spacer{flex:1}
+  .hint{font-size:11.5px;color:var(--dim);display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+  kbd{
+    font-family:var(--mono);font-size:10.5px;padding:2px 6px;border-radius:6px;
+    background:rgba(255,255,255,.06);border:1px solid var(--line);border-bottom-color:rgba(0,0,0,.4);
+    color:var(--muted)
+  }
+
+  .grid{display:grid;grid-template-columns:376px minmax(0,1fr);gap:18px;align-items:start}
+  @media (max-width:1020px){ .grid{grid-template-columns:1fr} }
+
+  .card{
+    background:var(--panel);
+    border:1px solid var(--line);
+    border-radius:var(--r);
+    backdrop-filter:blur(14px);
+    -webkit-backdrop-filter:blur(14px);
+    box-shadow:0 14px 40px rgba(0,0,0,.32), inset 0 1px 0 rgba(255,255,255,.045);
+  }
+  .card-h{
+    display:flex;align-items:baseline;gap:10px;padding:14px 18px 0;
+  }
+  .card-t{font-size:12px;font-weight:650;letter-spacing:.09em;text-transform:uppercase;color:var(--muted)}
+  .card-s{font-size:11.5px;color:var(--dim);margin-left:auto}
+
+  .stack{display:flex;flex-direction:column;gap:18px}
+
+  /* revealed only after a bust */
+  .reveal{display:none}
+  .reveal.on{display:block;animation:rise .55s cubic-bezier(.2,.9,.3,1) both}
+  @keyframes rise{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:none}}
+  .reveal-tag{
+    display:inline-block;font-size:9.5px;letter-spacing:.13em;text-transform:uppercase;font-weight:700;
+    padding:3px 8px;border-radius:999px;margin-left:auto;
+    background:rgba(251,92,114,.14);color:#ffc3cd;border:1px solid rgba(251,92,114,.3)
+  }
+
+  /* ---------- coin ---------- */
+  .coin-area{padding:26px 18px 16px;display:flex;flex-direction:column;align-items:center;gap:14px}
+  .coin-stage{perspective:900px;width:132px;height:132px;display:grid;place-items:center}
+  .coin{
+    width:120px;height:120px;position:relative;transform-style:preserve-3d;
+    transition:transform .5s cubic-bezier(.3,.9,.3,1);
+  }
+  .face{
+    position:absolute;inset:0;border-radius:50%;backface-visibility:hidden;
+    display:grid;place-items:center;text-align:center;
+    font-weight:800;letter-spacing:.06em;
+  }
+  .face .glyph{font-size:40px;line-height:1;text-shadow:0 2px 0 rgba(0,0,0,.18)}
+  .face .lbl{font-size:10px;letter-spacing:.18em;margin-top:5px;opacity:.72}
+  .f-h{
+    background:
+      radial-gradient(circle at 32% 26%, #fff6d8 0%, #fcd34d 34%, #e9a412 66%, #a4670a 100%);
+    color:#4a2f05;
+    box-shadow:0 12px 32px rgba(240,178,42,.34), inset 0 0 0 5px rgba(255,255,255,.22), inset 0 -8px 18px rgba(120,72,4,.4);
+  }
+  .f-t{
+    transform:rotateY(180deg);
+    background:
+      radial-gradient(circle at 32% 26%, #f4f7ff 0%, #c6d0e6 32%, #93a0bd 66%, #5a6580 100%);
+    color:#2b3346;
+    box-shadow:0 12px 32px rgba(150,168,205,.26), inset 0 0 0 5px rgba(255,255,255,.28), inset 0 -8px 18px rgba(60,72,98,.4);
+  }
+  .result{
+    height:24px;font-size:13px;font-weight:650;letter-spacing:.02em;
+    display:flex;align-items:center;gap:9px;opacity:0;transition:opacity .18s
+  }
+  .result.on{opacity:1}
+  .result .amt{font-family:var(--mono);font-size:13px}
+  .pill{
+    font-size:10.5px;letter-spacing:.14em;text-transform:uppercase;font-weight:700;
+    padding:3px 9px;border-radius:999px;border:1px solid transparent
+  }
+  .pill.h{background:rgba(251,191,36,.14);color:var(--gold);border-color:rgba(251,191,36,.28)}
+  .pill.t{background:rgba(148,163,184,.14);color:#b6c2d9;border-color:rgba(148,163,184,.26)}
+  .up{color:var(--green)} .down{color:var(--red)}
+
+  /* ---------- controls ---------- */
+  .ctrls{padding:4px 18px 18px;display:flex;flex-direction:column;gap:18px}
+  .ctrl{display:flex;flex-direction:column;gap:9px}
+  .ctrl-top{display:flex;align-items:baseline;gap:10px}
+  .ctrl-lbl{font-size:12.5px;font-weight:600;color:#c4ccdf}
+  .ctrl-val{margin-left:auto;font-family:var(--mono);font-size:14px;font-weight:600}
+  .ctrl-sub{font-size:11.5px;color:var(--dim);display:flex;justify-content:space-between;gap:8px}
+
+  input[type=range]{
+    -webkit-appearance:none;appearance:none;width:100%;height:22px;background:transparent;cursor:grab;margin:0
+  }
+  input[type=range]:active{cursor:grabbing}
+  input[type=range]::-webkit-slider-runnable-track{
+    height:8px;border-radius:99px;
+    background:linear-gradient(90deg,var(--acc) 0 var(--pct), rgba(255,255,255,.085) var(--pct) 100%);
+    box-shadow:inset 0 1px 2px rgba(0,0,0,.45)
+  }
+  input[type=range]::-moz-range-track{
+    height:8px;border-radius:99px;
+    background:linear-gradient(90deg,var(--acc) 0 var(--pct), rgba(255,255,255,.085) var(--pct) 100%);
+    box-shadow:inset 0 1px 2px rgba(0,0,0,.45)
+  }
+  input[type=range]::-webkit-slider-thumb{
+    -webkit-appearance:none;width:20px;height:20px;border-radius:50%;margin-top:-6px;
+    background:linear-gradient(180deg,#fff,#dfe6f5);
+    border:1px solid rgba(0,0,0,.35);
+    box-shadow:0 3px 10px rgba(0,0,0,.5), 0 0 0 4px var(--halo);
+    transition:box-shadow .15s
+  }
+  input[type=range]::-moz-range-thumb{
+    width:20px;height:20px;border-radius:50%;border:1px solid rgba(0,0,0,.35);
+    background:linear-gradient(180deg,#fff,#dfe6f5);
+    box-shadow:0 3px 10px rgba(0,0,0,.5), 0 0 0 4px var(--halo)
+  }
+  input[type=range]:hover::-webkit-slider-thumb{box-shadow:0 3px 12px rgba(0,0,0,.55), 0 0 0 7px var(--halo)}
+  input[type=range]:focus-visible{outline:none}
+  input[type=range]:focus-visible::-webkit-slider-thumb{box-shadow:0 3px 12px rgba(0,0,0,.55), 0 0 0 8px var(--halo)}
+
+  .ticks{display:flex;justify-content:space-between;font-size:10px;color:var(--dim);font-family:var(--mono);margin-top:-4px}
+
+  .btns{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  button{
+    font-family:inherit;font-size:13.5px;font-weight:650;color:var(--text);
+    border-radius:11px;border:1px solid var(--line-2);
+    background:linear-gradient(180deg,rgba(255,255,255,.09),rgba(255,255,255,.035));
+    padding:12px 14px;cursor:pointer;transition:transform .08s, background .15s, border-color .15s, opacity .15s;
+    box-shadow:0 3px 12px rgba(0,0,0,.28), inset 0 1px 0 rgba(255,255,255,.09)
+  }
+  button:hover{background:linear-gradient(180deg,rgba(255,255,255,.14),rgba(255,255,255,.06));border-color:rgba(255,255,255,.22)}
+  button:active{transform:translateY(1px)}
+  button:disabled{opacity:.38;cursor:not-allowed;transform:none}
+  button.primary{
+    grid-column:span 2;
+    background:linear-gradient(180deg,#fde68a,#f0ad13 58%,#c9820a);
+    color:#3a2405;border-color:rgba(255,255,255,.32);
+    box-shadow:0 8px 26px rgba(240,175,25,.3), inset 0 1px 0 rgba(255,255,255,.6);
+    font-size:15px;padding:14px
+  }
+  button.primary:hover{background:linear-gradient(180deg,#fef0b0,#f7ba25 58%,#d68d0c)}
+  button.auto.on{
+    background:linear-gradient(180deg,rgba(251,92,114,.34),rgba(251,92,114,.16));
+    border-color:rgba(251,92,114,.5);color:#ffd8de
+  }
+  .seg{display:flex;gap:4px;background:rgba(0,0,0,.28);border:1px solid var(--line);padding:4px;border-radius:11px}
+  .seg button{
+    flex:1;padding:7px 4px;font-size:11.5px;font-weight:600;border:1px solid transparent;background:transparent;
+    box-shadow:none;border-radius:8px;color:var(--muted);letter-spacing:.02em
+  }
+  .seg button:hover{background:rgba(255,255,255,.06);color:var(--text)}
+  .seg button.on{background:rgba(110,168,254,.2);border-color:rgba(110,168,254,.4);color:#cfe0ff}
+
+  /* ---------- kelly readout ---------- */
+  .kelly{
+    margin:0 18px 18px;padding:14px;border-radius:12px;
+    background:rgba(0,0,0,.24);border:1px solid var(--line);
+    display:flex;flex-direction:column;gap:10px
+  }
+  .krow{display:flex;align-items:baseline;gap:10px;font-size:12.5px}
+  .krow .k{color:var(--muted)}
+  .krow .v{margin-left:auto;font-family:var(--mono);font-weight:650;font-size:13px}
+  .verdict{
+    font-size:12px;line-height:1.5;padding:9px 11px;border-radius:9px;
+    border:1px solid transparent
+  }
+  .verdict.good{background:rgba(52,211,153,.1);border-color:rgba(52,211,153,.26);color:#a7f3d8}
+  .verdict.warn{background:rgba(251,191,36,.1);border-color:rgba(251,191,36,.26);color:#fde3a7}
+  .verdict.bad{background:rgba(251,92,114,.1);border-color:rgba(251,92,114,.26);color:#ffc3cd}
+  .verdict b{font-weight:700}
+  .kbtn{
+    font-size:11.5px;padding:8px;border-radius:9px;width:100%;
+    background:rgba(110,168,254,.14);border-color:rgba(110,168,254,.3);color:#cfe0ff;box-shadow:none
+  }
+  .kbtn:hover{background:rgba(110,168,254,.24)}
+
+  /* ---------- stats ---------- */
+  .stats{display:grid;grid-template-columns:1.5fr 1fr 1fr 1fr;gap:1px;background:var(--line);border-radius:var(--r);overflow:hidden;border:1px solid var(--line)}
+  @media (max-width:760px){
+    .stats{grid-template-columns:1fr 1fr}
+    .stat.big .v{font-size:24px}
+    .stat .v{font-size:17px}
+  }
+  .stat{background:rgba(12,17,32,.78);padding:14px 16px;display:flex;flex-direction:column;gap:3px;min-width:0}
+  .stat .k{font-size:10.5px;letter-spacing:.11em;text-transform:uppercase;color:var(--dim);font-weight:650}
+  .stat .v{font-family:var(--mono);font-size:19px;font-weight:650;letter-spacing:-.02em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .stat.big .v{font-size:30px;letter-spacing:-.03em}
+  .stat .d{font-size:11.5px;color:var(--dim);font-family:var(--mono)}
+
+  /* ---------- charts ---------- */
+  .chart-wrap{position:relative;padding:10px 8px 8px}
+  canvas{display:block;width:100%;touch-action:none}
+  #bankChart{height:352px}
+  #growthChart{height:216px}
+  @media (max-width:620px){ #bankChart{height:264px} }
+  .legend{display:flex;gap:14px;flex-wrap:wrap;padding:0 18px 14px;font-size:11.5px;color:var(--muted)}
+  .lg{display:flex;align-items:center;gap:6px}
+  .sw{width:14px;height:3px;border-radius:2px;flex:none}
+  .toggle{
+    font-size:11px;padding:5px 10px;border-radius:8px;background:rgba(255,255,255,.05);
+    border:1px solid var(--line);color:var(--muted);box-shadow:none;font-weight:600
+  }
+  .toggle:hover{color:var(--text)}
+
+  /* ---------- overlay ---------- */
+  .overlay{
+    position:fixed;inset:0;z-index:50;display:grid;place-items:center;padding:20px;
+    background:rgba(4,7,14,.74);backdrop-filter:blur(9px);-webkit-backdrop-filter:blur(9px);
+    opacity:0;pointer-events:none;transition:opacity .3s
+  }
+  .overlay.on{opacity:1;pointer-events:auto}
+  .modal{
+    width:min(460px,100%);border-radius:20px;padding:30px;text-align:center;
+    background:linear-gradient(180deg,rgba(24,32,54,.97),rgba(12,17,30,.97));
+    border:1px solid var(--line-2);
+    box-shadow:0 30px 90px rgba(0,0,0,.6);
+    transform:translateY(14px) scale(.97);transition:transform .3s cubic-bezier(.2,.9,.3,1)
+  }
+  .overlay.on .modal{transform:none}
+  .modal .icon{font-size:46px;line-height:1}
+  .modal h2{margin:12px 0 6px;font-size:27px;letter-spacing:-.02em}
+  .modal .msg{color:var(--muted);font-size:13.5px;line-height:1.6;margin-bottom:20px}
+  .modal .msg b{color:var(--text)}
+  .mstats{display:grid;grid-template-columns:1fr 1fr 1fr;gap:1px;background:var(--line);border:1px solid var(--line);border-radius:12px;overflow:hidden;margin-bottom:20px}
+  .mstat{background:rgba(10,15,28,.9);padding:11px 8px}
+  .mstat .k{font-size:9.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--dim);font-weight:650}
+  .mstat .v{font-family:var(--mono);font-size:15px;font-weight:650;margin-top:2px}
+  .modal.win h2{color:var(--gold)}
+  .modal.lose h2{color:var(--red)}
+  .mbtns{display:flex;flex-direction:column;gap:9px}
+  .mbtns button{width:100%;grid-column:auto}
+  .mbtns .ghost{
+    background:linear-gradient(180deg,rgba(255,255,255,.09),rgba(255,255,255,.035));
+    color:var(--text);border:1px solid var(--line-2);font-size:13.5px;padding:12px 14px;
+    box-shadow:0 3px 12px rgba(0,0,0,.28), inset 0 1px 0 rgba(255,255,255,.09)
+  }
+  .mbtns .ghost:hover{background:linear-gradient(180deg,rgba(255,255,255,.14),rgba(255,255,255,.06))}
+
+  footer{margin-top:20px;text-align:center;font-size:11.5px;color:var(--dim);line-height:1.7}
+  footer code{font-family:var(--mono);color:var(--muted);background:rgba(255,255,255,.05);padding:1px 5px;border-radius:5px}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <div class="brand">
+      <div class="mark">✦</div>
+      <div>
+        <h1>Coin Flip Bankroll Simulator</h1>
+        <div class="sub">Rig the coin. Size your bets. Turn $25 into $1,000,000,000,000.</div>
+      </div>
+    </div>
+    <div class="spacer"></div>
+    <div class="hint"><kbd>Space</kbd> flip <kbd>A</kbd> auto <kbd>R</kbd> reset</div>
+  </header>
+
+  <div class="grid">
+
+    <!-- ======= LEFT: controls ======= -->
+    <div class="stack">
+      <section class="card">
+        <div class="coin-area">
+          <div class="coin-stage">
+            <div class="coin" id="coin">
+              <div class="face f-h"><div><div class="glyph">✦</div><div class="lbl">HEADS</div></div></div>
+              <div class="face f-t"><div><div class="glyph">✧</div><div class="lbl">TAILS</div></div></div>
+            </div>
+          </div>
+          <div class="result" id="result">
+            <span class="pill h" id="resPill">HEADS</span>
+            <span class="amt" id="resAmt">+$5.00</span>
+          </div>
+        </div>
+
+        <div class="ctrls">
+          <div class="ctrl">
+            <div class="ctrl-top">
+              <span class="ctrl-lbl">Rig the coin — P(heads)</span>
+              <span class="ctrl-val" id="pVal" style="color:var(--gold)">60%</span>
+            </div>
+            <input type="range" id="pSlider" min="0" max="100" step="1" value="60"
+                   style="--acc:linear-gradient(90deg,#b45309,#fbbf24);--halo:rgba(251,191,36,.16)">
+            <div class="ticks"><span>0%</span><span>50% fair</span><span>100%</span></div>
+            <div class="ctrl-sub"><span id="edgeTxt">Edge: +20.0%</span><span>Payout: even money (1:1)</span></div>
+          </div>
+
+          <div class="ctrl">
+            <div class="ctrl-top">
+              <span class="ctrl-lbl">Bet size — % of bankroll</span>
+              <span class="ctrl-val" id="fVal" style="color:var(--blue)">20%</span>
+            </div>
+            <input type="range" id="fSlider" min="0" max="100" step="1" value="20"
+                   style="--acc:linear-gradient(90deg,#1d4ed8,#6ea8fe);--halo:rgba(110,168,254,.16)">
+            <div class="ticks"><span>0%</span><span>50%</span><span>100% all-in</span></div>
+            <div class="ctrl-sub"><span id="betTxt">Next wager: $5.00</span><span id="riskTxt">Risking 20% each flip</span></div>
+          </div>
+
+          <div class="btns">
+            <button class="primary" id="flipBtn">Flip Coin</button>
+            <button class="auto" id="autoBtn">▶ Auto Flip</button>
+            <button id="resetBtn">Reset</button>
+          </div>
+
+          <div class="ctrl">
+            <div class="ctrl-sub" style="margin-bottom:-2px"><span>Auto speed</span><span id="speedTxt">20 flips/sec</span></div>
+            <div class="seg" id="speedSeg">
+              <button data-s="4">1×</button>
+              <button data-s="20" class="on">5×</button>
+              <button data-s="120">30×</button>
+              <button data-s="1200">Max</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="card reveal" id="kellyCard">
+        <div class="card-h"><span class="card-t">The Kelly Criterion</span><span class="reveal-tag">post‑mortem</span></div>
+        <div class="kelly" style="margin-top:12px">
+          <div class="krow"><span class="k">Optimal bet size <span style="opacity:.6">(f* = 2p−1)</span></span><span class="v" id="kOpt" style="color:var(--green)">20%</span></div>
+          <div class="krow"><span class="k">Your growth per flip</span><span class="v" id="kGrowth">+2.03%</span></div>
+          <div class="krow"><span class="k">Best possible per flip</span><span class="v" id="kBest" style="color:var(--muted)">+2.03%</span></div>
+          <div class="krow"><span class="k">Est. flips to $1T</span><span class="v" id="kEta">1,215</span></div>
+          <div class="verdict good" id="kVerdict">Betting exactly Kelly — the fastest long-run growth possible.</div>
+          <button class="kbtn" id="kellyBtn">Set bet size to Kelly (f* = 20%)</button>
+        </div>
+      </section>
+    </div>
+
+    <!-- ======= RIGHT: stats + charts ======= -->
+    <div class="stack">
+
+      <div class="stats">
+        <div class="stat big">
+          <span class="k">Bankroll</span>
+          <span class="v" id="sBank">$25.00</span>
+          <span class="d" id="sBankD">start $25.00</span>
+        </div>
+        <div class="stat">
+          <span class="k">Flips</span>
+          <span class="v" id="sFlips">0</span>
+          <span class="d" id="sRec">0W · 0L</span>
+        </div>
+        <div class="stat">
+          <span class="k">Peak</span>
+          <span class="v" id="sPeak">$25.00</span>
+          <span class="d" id="sDraw">drawdown 0%</span>
+        </div>
+        <div class="stat">
+          <span class="k">Heads rate</span>
+          <span class="v" id="sHR">—</span>
+          <span class="d" id="sHRD">target 60%</span>
+        </div>
+      </div>
+
+      <section class="card">
+        <div class="card-h">
+          <span class="card-t">Bankroll over time</span>
+          <span class="card-s"><button class="toggle" id="scaleBtn">Log scale</button></span>
+        </div>
+        <div class="chart-wrap"><canvas id="bankChart"></canvas></div>
+        <div class="legend">
+          <span class="lg"><span class="sw" style="background:var(--gold)"></span>Goal $1T</span>
+          <span class="lg"><span class="sw" style="background:var(--red)"></span>Ruin $0.25</span>
+          <span class="lg"><span class="sw" style="background:rgba(255,255,255,.35)"></span>Start $25</span>
+          <span class="lg" style="margin-left:auto;color:var(--dim)">Hover the chart to inspect any flip</span>
+        </div>
+      </section>
+
+      <section class="card reveal" id="growthCard">
+        <div class="card-h">
+          <span class="card-t">Growth rate vs. bet size</span>
+          <span class="reveal-tag">post‑mortem</span>
+        </div>
+        <div class="chart-wrap"><canvas id="growthChart"></canvas></div>
+        <div class="legend">
+          <span class="lg"><span class="sw" style="background:var(--green)"></span>Positive growth</span>
+          <span class="lg"><span class="sw" style="background:var(--red)"></span>Negative growth (bankroll decays)</span>
+          <span class="lg"><span class="sw" style="background:var(--blue)"></span>Your bet size</span>
+        </div>
+      </section>
+
+    </div>
+  </div>
+
+  <footer>
+    <div>Each flip pays even money: win <code>+f × bankroll</code>, lose <code>−f × bankroll</code>. Reach $1T to win, drop below $0.25 and you're out.</div>
+    <div class="reveal" id="footerMath" style="margin-top:5px">
+      Long‑run growth per flip is <code>g = p·ln(1+f) + (1−p)·ln(1−f)</code> — maximised at <code>f* = 2p − 1</code>.
+    </div>
+  </footer>
+</div>
+
+<div class="overlay" id="overlay">
+  <div class="modal" id="modal">
+    <div class="icon" id="mIcon">🏆</div>
+    <h2 id="mTitle">You win!</h2>
+    <div class="msg" id="mMsg"></div>
+    <div class="mstats">
+      <div class="mstat"><div class="k">Flips</div><div class="v" id="mFlips">0</div></div>
+      <div class="mstat"><div class="k">Final</div><div class="v" id="mFinal">$0</div></div>
+      <div class="mstat"><div class="k">Peak</div><div class="v" id="mPeak">$0</div></div>
+    </div>
+    <div class="mbtns">
+      <button class="primary" id="mReveal">Show me what went wrong</button>
+      <button class="ghost" id="mBtn">Play again</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(function(){
+"use strict";
+
+/* ============================ constants ============================ */
+const START = 25, GOAL = 1e12, RUIN = 0.25, MAX_HIST = 120000;
+
+/* ============================ state ============================ */
+const S = {
+  bank: START, peak: START, low: START,
+  hist: [START],
+  flips: 0, wins: 0,
+  p: 0.60, f: 0.20,
+  auto: false, speed: 20,
+  status: 'play',      // 'play' | 'won' | 'lost'
+  logScale: true,
+  lastHeads: null,
+  revealed: false      // the Kelly post-mortem stays hidden until you go bust
+};
+
+/* ============================ helpers ============================ */
+const $ = id => document.getElementById(id);
+const clamp = (v,a,b) => v<a?a:v>b?b:v;
+
+function money(v){
+  const a = Math.abs(v);
+  if (a >= 1e12) return '$' + (v/1e12).toFixed(2) + 'T';
+  if (a >= 1e9)  return '$' + (v/1e9 ).toFixed(2) + 'B';
+  if (a >= 1e6)  return '$' + (v/1e6 ).toFixed(2) + 'M';
+  if (a >= 1e4)  return '$' + (v/1e3 ).toFixed(2) + 'K';
+  return '$' + v.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
+}
+function moneyShort(v){
+  const a = Math.abs(v);
+  if (a >= 1e12) return '$'+(v/1e12).toFixed(a>=1e13?0:1)+'T';
+  if (a >= 1e9)  return '$'+(v/1e9 ).toFixed(a>=1e10?0:1)+'B';
+  if (a >= 1e6)  return '$'+(v/1e6 ).toFixed(a>=1e7 ?0:1)+'M';
+  if (a >= 1e3)  return '$'+(v/1e3 ).toFixed(a>=1e4 ?0:1)+'K';
+  if (a >= 10)   return '$'+v.toFixed(0);
+  if (a >= 1)    return '$'+v.toFixed(1);
+  return '$'+v.toFixed(2);
+}
+const nf = n => n.toLocaleString('en-US');
+
+/* growth rate per flip: g = p ln(1+f) + q ln(1-f) */
+function growth(p,f){
+  const q = 1-p;
+  if (f >= 1) return q > 0 ? -Infinity : Math.log(2);
+  if (f <= 0) return 0;
+  let g = 0;
+  if (p > 0) g += p*Math.log(1+f);
+  if (q > 0) g += q*Math.log(1-f);
+  return g;
+}
+const kellyF = p => Math.max(0, 2*p - 1);
+
+/* ============================ engine ============================ */
+function doFlip(){
+  if (S.status !== 'play') return false;
+  const bet = S.bank * S.f;
+  const heads = Math.random() < S.p;
+  S.bank = heads ? S.bank + bet : S.bank - bet;
+  if (S.bank < 0) S.bank = 0;
+  if (heads) S.wins++;
+  S.flips++;
+  S.lastHeads = heads;
+  S.lastAmt = heads ? bet : -bet;
+  if (S.hist.length < MAX_HIST) S.hist.push(S.bank);
+  else S.hist[S.hist.length-1] = S.bank;
+  if (S.bank > S.peak) S.peak = S.bank;
+  if (S.bank < S.low)  S.low  = S.bank;
+  if (S.bank >= GOAL)      finish('won');
+  else if (S.bank < RUIN)  finish('lost');
+  else if (S.flips >= MAX_HIST) { stopAuto(); }
+  return true;
+}
+
+function finish(kind){
+  S.status = kind;
+  stopAuto();
+  const won = kind === 'won';
+  $('modal').className = 'modal ' + (won ? 'win' : 'lose');
+  $('mIcon').textContent = won ? '🏆' : '💀';
+  $('mTitle').textContent = won ? 'You hit $1 trillion.' : 'Wiped out.';
+  const g = growth(S.p, S.f), kf = kellyF(S.p);
+  let msg;
+  if (won){
+    /* no theory on a win — let them keep experimenting */
+    msg = `Bankroll grew <b>${nf(Math.round(S.bank/START))}×</b> in <b>${nf(S.flips)}</b> flips at a
+           <b>${(S.f*100).toFixed(0)}%</b> bet size. Now change the bet size — or the coin — and see how
+           many flips it takes next time.`;
+  } else {
+    msg = `You fell below <b>$0.25</b> after <b>${nf(S.flips)}</b> flips.` +
+      (S.p <= 0.5
+        ? ' With no edge in the coin, every bet size loses eventually — the only winning move is f = 0%.'
+        : (g <= 0
+            ? ` At a <b>${(S.f*100).toFixed(0)}%</b> bet size your expected growth was <b>negative</b>
+                (${(( Math.exp(g)-1)*100).toFixed(2)}% per flip) even with a real edge. Over‑betting turns
+                a winning game into a losing one. Kelly here was <b>${(kf*100).toFixed(0)}%</b>.`
+            : ` Your edge was real, but variance got you first. Kelly here was <b>${(kf*100).toFixed(0)}%</b>.`));
+  }
+  $('mMsg').innerHTML = msg;
+  $('mFlips').textContent = nf(S.flips);
+  $('mFinal').textContent = money(S.bank);
+  $('mPeak').textContent  = money(S.peak);
+
+  /* the post-mortem unlocks on a bust only */
+  $('mReveal').style.display = won ? 'none' : '';
+  $('mBtn').className = won ? 'primary' : 'ghost';
+  if (!won) setReveal(true);
+
+  $('overlay').classList.add('on');
+}
+
+/* show/hide the Kelly panel + growth curve + formula footnote */
+function setReveal(on){
+  S.revealed = on;
+  $('kellyCard').classList.toggle('on', on);
+  $('growthCard').classList.toggle('on', on);
+  $('footerMath').classList.toggle('on', on);
+  render();   // the growth canvas has no size while hidden — must redraw once shown
+}
+
+function reset(){
+  S.bank = S.peak = S.low = START;
+  S.hist = [START];
+  S.flips = 0; S.wins = 0;
+  S.status = 'play'; S.lastHeads = null;
+  stopAuto();
+  $('overlay').classList.remove('on');
+  $('result').classList.remove('on');
+  setReveal(false);   // hides the post-mortem again — renders too
+}
+
+/* ---- auto loop ---- */
+let rafId = 0, lastTs = 0, acc = 0;
+function startAuto(){
+  if (S.status !== 'play') return;
+  S.auto = true; lastTs = 0; acc = 0;
+  $('autoBtn').classList.add('on');
+  $('autoBtn').textContent = '⏸ Pause';
+  rafId = requestAnimationFrame(tick);
+}
+function stopAuto(){
+  S.auto = false;
+  if (rafId) cancelAnimationFrame(rafId), rafId = 0;
+  $('autoBtn').classList.remove('on');
+  $('autoBtn').textContent = '▶ Auto Flip';
+}
+function tick(ts){
+  if (!S.auto) return;
+  if (!lastTs) lastTs = ts;
+  const dt = Math.min(0.1, (ts - lastTs)/1000); lastTs = ts;
+  acc += dt * S.speed;
+  let n = Math.min(Math.floor(acc), 4000);
+  acc -= n;
+  let did = false;
+  while (n-- > 0 && S.status === 'play'){ doFlip(); did = true; }
+  if (did){
+    if (S.speed <= 6) animateCoin(S.lastHeads, true); else animateCoin(S.lastHeads, false);
+    render();
+  }
+  if (S.status === 'play' && S.auto) rafId = requestAnimationFrame(tick);
+  else stopAuto();
+}
+
+/* ---- coin animation ---- */
+let rot = 0;
+function animateCoin(heads, animate){
+  if (heads === null) return;
+  const coin = $('coin');
+  const target = heads ? 0 : 180;
+  if (animate){
+    coin.style.transition = 'transform .5s cubic-bezier(.3,.9,.3,1)';
+    rot += 720;
+    rot += ((target - (rot % 360)) + 360) % 360;
+  } else {
+    coin.style.transition = 'none';
+    rot = target;
+  }
+  coin.style.transform = 'rotateY(' + rot + 'deg)';
+}
+
+/* ============================ rendering ============================ */
+function render(){
+  const p = S.p, f = S.f, kf = kellyF(p), g = growth(p,f), gb = growth(p,kf);
+
+  /* sliders */
+  $('pVal').textContent = (p*100).toFixed(0) + '%';
+  $('fVal').textContent = (f*100).toFixed(0) + '%';
+  $('pSlider').style.setProperty('--pct', (p*100)+'%');
+  $('fSlider').style.setProperty('--pct', (f*100)+'%');
+  const edge = 2*p - 1;
+  $('edgeTxt').innerHTML = 'Edge: <span style="color:'+(edge>0?'var(--green)':edge<0?'var(--red)':'var(--muted)')+
+    '">' + (edge>=0?'+':'') + (edge*100).toFixed(1) + '%</span>';
+  $('betTxt').textContent  = 'Next wager: ' + money(S.bank*f);
+  $('riskTxt').textContent = f>=1 ? 'All‑in — one tails ends it' : 'Risking ' + (f*100).toFixed(0) + '% each flip';
+
+  /* kelly panel */
+  $('kOpt').textContent = (kf*100).toFixed(0) + '%';
+  $('kOpt').style.color = kf > 0 ? 'var(--green)' : 'var(--red)';
+  const pct = x => (isFinite(x) ? ((Math.exp(x)-1)*100) : -100);
+  $('kGrowth').textContent = (g > 0 ? '+' : '') + (isFinite(g) ? pct(g).toFixed(2) : '-100.00') + '%';
+  $('kGrowth').style.color = g > 1e-9 ? 'var(--green)' : g < -1e-9 ? 'var(--red)' : 'var(--muted)';
+  $('kBest').textContent = (gb > 0 ? '+' : '') + pct(gb).toFixed(2) + '%';
+  if (g > 1e-9 && S.bank > 0 && S.bank < GOAL){
+    $('kEta').textContent = nf(Math.max(1, Math.round(Math.log(GOAL/S.bank)/g)));
+    $('kEta').style.color = 'var(--text)';
+  } else {
+    $('kEta').textContent = S.bank >= GOAL ? 'done' : 'never';
+    $('kEta').style.color = S.bank >= GOAL ? 'var(--gold)' : 'var(--red)';
+  }
+
+  const v = $('kVerdict');
+  const over = f - kf;
+  if (p <= 0.5){
+    v.className = 'verdict bad';
+    v.innerHTML = p === 0.5
+      ? '<b>Fair coin, no edge.</b> Every positive bet size has zero or negative growth — you can only lose slowly, then fast.'
+      : '<b>The coin is against you.</b> No bet size wins. f* = 0% — the optimal play is not to bet at all.';
+  } else if (f === 0){
+    v.className = 'verdict warn';
+    v.innerHTML = 'You have a <b>' + (edge*100).toFixed(0) + '% edge</b> but you\'re betting nothing. Bankroll never moves.';
+  } else if (Math.abs(over) < 0.005){
+    v.className = 'verdict good';
+    v.innerHTML = '<b>Betting exactly Kelly.</b> This maximises long‑run growth — no other fixed fraction compounds faster.';
+  } else if (over < 0){
+    v.className = 'verdict warn';
+    v.innerHTML = '<b>Under‑betting.</b> Safer ride, but you\'re growing at ' +
+      (gb>0 ? (100*g/gb).toFixed(0) : '0') + '% of the maximum rate. Half‑Kelly is a common deliberate choice.';
+  } else if (g > 0){
+    v.className = 'verdict warn';
+    v.innerHTML = '<b>Over‑betting.</b> Still positive growth, but ' + (100*(1-g/gb)).toFixed(0) +
+      '% slower than Kelly <em>and</em> far more likely to be wiped out by a bad streak.';
+  } else {
+    v.className = 'verdict bad';
+    v.innerHTML = '<b>Over‑betting past the point of no return.</b> Even with a ' + (edge*100).toFixed(0) +
+      '% edge, this bet size makes your expected growth negative — ruin is the near‑certain outcome.';
+  }
+  $('kellyBtn').textContent = 'Set bet size to Kelly (f* = ' + (kf*100).toFixed(0) + '%)';
+
+  /* stats */
+  $('sBank').textContent = money(S.bank);
+  $('sBank').style.color = S.bank > START ? 'var(--green)' : S.bank < START ? 'var(--red)' : 'var(--text)';
+  const mult = S.bank / START;
+  $('sBankD').textContent = S.flips === 0 ? 'start $25.00'
+    : (mult >= 1 ? (mult>=1000 ? moneyShort(mult).slice(1)+'×' : mult.toFixed(2)+'×') + ' start'
+                 : '−' + ((1-mult)*100).toFixed(1) + '% from start');
+  $('sFlips').textContent = nf(S.flips);
+  $('sRec').textContent = nf(S.wins) + 'W · ' + nf(S.flips - S.wins) + 'L';
+  $('sPeak').textContent = moneyShort(S.peak);
+  const dd = S.peak > 0 ? (1 - S.bank/S.peak)*100 : 0;
+  $('sDraw').textContent = 'drawdown ' + dd.toFixed(dd<10?1:0) + '%';
+  $('sDraw').style.color = dd > 50 ? 'var(--red)' : 'var(--dim)';
+  $('sHR').textContent = S.flips ? (100*S.wins/S.flips).toFixed(1) + '%' : '—';
+  $('sHRD').textContent = 'target ' + (p*100).toFixed(0) + '%';
+
+  /* result badge */
+  if (S.lastHeads !== null){
+    const r = $('result');
+    r.classList.add('on');
+    $('resPill').className = 'pill ' + (S.lastHeads ? 'h' : 't');
+    $('resPill').textContent = S.lastHeads ? 'HEADS' : 'TAILS';
+    const a = $('resAmt');
+    a.textContent = (S.lastAmt >= 0 ? '+' : '−') + money(Math.abs(S.lastAmt));
+    a.className = 'amt ' + (S.lastAmt >= 0 ? 'up' : 'down');
+  }
+
+  /* buttons */
+  const over_ = S.status !== 'play';
+  $('flipBtn').disabled = over_;
+  $('autoBtn').disabled = over_;
+  $('scaleBtn').textContent = S.logScale ? 'Log scale' : 'Linear scale';
+
+  drawBank();
+  drawGrowth();
+}
+
+/* ============================ canvas plumbing ============================ */
+function setup(cv){
+  const dpr = Math.min(2.5, window.devicePixelRatio || 1);
+  const r = cv.getBoundingClientRect();
+  const w = Math.max(1, Math.round(r.width)), h = Math.max(1, Math.round(r.height));
+  if (cv.width !== w*dpr || cv.height !== h*dpr){ cv.width = w*dpr; cv.height = h*dpr; }
+  const ctx = cv.getContext('2d');
+  ctx.setTransform(dpr,0,0,dpr,0,0);
+  ctx.clearRect(0,0,w,h);
+  return {ctx,w,h};
+}
+const FONT = '11px ' + getComputedStyle(document.body).getPropertyValue('--mono');
+
+/* bucket-sample preserving extremes */
+function sample(hist, maxPts){
+  const n = hist.length;
+  if (n <= maxPts){ const o = new Array(n); for (let i=0;i<n;i++) o[i]=[i,hist[i]]; return o; }
+  const bs = Math.ceil(n/maxPts), out = [];
+  for (let s=0; s<n; s+=bs){
+    const e = Math.min(n, s+bs);
+    let mi=s, ma=s;
+    for (let i=s+1;i<e;i++){ if (hist[i]<hist[mi]) mi=i; if (hist[i]>hist[ma]) ma=i; }
+    const a = Math.min(mi,ma), b = Math.max(mi,ma);
+    out.push([a,hist[a]]);
+    if (b!==a) out.push([b,hist[b]]);
+  }
+  if (out[out.length-1][0] !== n-1) out.push([n-1,hist[n-1]]);
+  return out;
+}
+
+/* ============================ bankroll chart ============================ */
+let hoverX = null;
+function drawBank(){
+  const cv = $('bankChart'); const {ctx,w,h} = setup(cv);
+  const L = 62, R = 14, T = 16, B = 26;
+  const pw = w-L-R, ph = h-T-B;
+  if (pw <= 10 || ph <= 10) return;
+
+  const hist = S.hist, n = hist.length;
+  let dMin = Infinity, dMax = -Infinity;
+  for (let i=0;i<n;i++){ const v=hist[i]; if(v<dMin)dMin=v; if(v>dMax)dMax=v; }
+  dMin = Math.min(dMin, START); dMax = Math.max(dMax, START);
+
+  let lo, hi, toY, fromY;
+  if (S.logScale){
+    lo = Math.max(0.02, Math.min(dMin, RUIN*0.9)/2.2);
+    hi = Math.min(4e12, Math.max(dMax*2.6, START*8));
+    if (hi/lo < 40) hi = lo*40;
+    const l0 = Math.log10(lo), l1 = Math.log10(hi);
+    toY   = v => T + ph - (Math.log10(Math.max(v,lo)) - l0)/(l1-l0)*ph;
+    fromY = y => Math.pow(10, l0 + (T+ph-y)/ph*(l1-l0));
+  } else {
+    lo = 0; hi = Math.max(dMax*1.15, START*1.6);
+    toY   = v => T + ph - (clamp(v,lo,hi)-lo)/(hi-lo)*ph;
+    fromY = y => lo + (T+ph-y)/ph*(hi-lo);
+  }
+  const toX = i => L + (n<=1 ? 0 : i/(n-1)*pw);
+
+  /* --- y grid --- */
+  ctx.font = FONT; ctx.textBaseline = 'middle'; ctx.textAlign = 'right';
+  const lines = [];
+  if (S.logScale){
+    const a = Math.ceil(Math.log10(lo)), b = Math.floor(Math.log10(hi));
+    const step = Math.max(1, Math.ceil((b-a+1)/8));
+    for (let e=a; e<=b; e+=step) lines.push(Math.pow(10,e));
+  } else {
+    const raw = (hi-lo)/6, mag = Math.pow(10, Math.floor(Math.log10(raw)));
+    const st = (raw/mag<=1?1:raw/mag<=2?2:raw/mag<=5?5:10)*mag;
+    for (let v=0; v<=hi; v+=st) lines.push(v);
+  }
+  ctx.lineWidth = 1;
+  for (const v of lines){
+    const y = Math.round(toY(v)) + .5;
+    if (y < T-1 || y > T+ph+1) continue;
+    ctx.strokeStyle = 'rgba(255,255,255,.05)';
+    ctx.beginPath(); ctx.moveTo(L,y); ctx.lineTo(L+pw,y); ctx.stroke();
+    ctx.fillStyle = 'rgba(255,255,255,.3)';
+    ctx.fillText(moneyShort(v), L-9, y);
+  }
+
+  /* --- reference lines --- */
+  function ref(val, color, label, align){
+    const y = toY(val);
+    if (y < T-2 || y > T+ph+2) return;
+    ctx.save();
+    ctx.setLineDash([5,5]); ctx.strokeStyle = color; ctx.lineWidth = 1.25;
+    ctx.beginPath(); ctx.moveTo(L,y+.5); ctx.lineTo(L+pw,y+.5); ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.font = '600 10px ' + getComputedStyle(document.body).getPropertyValue('--sans');
+    ctx.textAlign = 'right'; ctx.textBaseline = 'bottom';
+    const tw = ctx.measureText(label).width;
+    ctx.fillStyle = 'rgba(8,12,22,.85)';
+    ctx.fillRect(L+pw-tw-10, y-15, tw+8, 14);
+    ctx.fillStyle = color;
+    ctx.fillText(label, L+pw-6, y-2);
+    ctx.restore();
+  }
+  ref(START, 'rgba(255,255,255,.28)', 'START $25');
+  ref(GOAL,  'rgba(251,191,36,.75)',  'WIN  $1T');
+  ref(RUIN,  'rgba(251,92,114,.75)',  'RUIN $0.25');
+
+  /* --- series --- */
+  const pts = sample(hist, Math.max(200, Math.round(pw*1.4)));
+  const good = S.bank >= START;
+  const line = good ? '#34d399' : '#fb5c72';
+
+  if (pts.length > 1){
+    /* area */
+    const gr = ctx.createLinearGradient(0,T,0,T+ph);
+    gr.addColorStop(0, good ? 'rgba(52,211,153,.28)' : 'rgba(251,92,114,.26)');
+    gr.addColorStop(1, 'rgba(52,211,153,0)');
+    ctx.beginPath();
+    ctx.moveTo(toX(pts[0][0]), toY(pts[0][1]));
+    for (let i=1;i<pts.length;i++) ctx.lineTo(toX(pts[i][0]), toY(pts[i][1]));
+    ctx.lineTo(toX(pts[pts.length-1][0]), T+ph);
+    ctx.lineTo(toX(pts[0][0]), T+ph);
+    ctx.closePath(); ctx.fillStyle = gr; ctx.fill();
+
+    /* glow + line */
+    ctx.beginPath();
+    ctx.moveTo(toX(pts[0][0]), toY(pts[0][1]));
+    for (let i=1;i<pts.length;i++) ctx.lineTo(toX(pts[i][0]), toY(pts[i][1]));
+    ctx.strokeStyle = line; ctx.lineWidth = 3.6; ctx.globalAlpha = .16;
+    ctx.lineJoin = 'round'; ctx.lineCap = 'round'; ctx.stroke();
+    ctx.globalAlpha = 1; ctx.lineWidth = 1.7; ctx.stroke();
+  }
+
+  /* head dot */
+  if (n >= 1){
+    const hx = toX(n-1), hy = toY(hist[n-1]);
+    ctx.beginPath(); ctx.arc(hx,hy,7,0,6.2832);
+    ctx.fillStyle = good ? 'rgba(52,211,153,.16)' : 'rgba(251,92,114,.16)'; ctx.fill();
+    ctx.beginPath(); ctx.arc(hx,hy,3.2,0,6.2832);
+    ctx.fillStyle = line; ctx.fill();
+    ctx.strokeStyle = 'rgba(10,14,26,.9)'; ctx.lineWidth = 1.5; ctx.stroke();
+  }
+
+  /* --- x labels --- */
+  ctx.font = FONT; ctx.textBaseline = 'top'; ctx.fillStyle = 'rgba(255,255,255,.28)';
+  ctx.textAlign = 'left';  ctx.fillText('0', L, T+ph+7);
+  if (n > 1){ ctx.textAlign = 'right'; ctx.fillText(nf(n-1), L+pw, T+ph+7); }
+  if (pw > 240){
+    ctx.textAlign = 'center'; ctx.fillStyle = 'rgba(255,255,255,.18)';
+    ctx.fillText('flip #', L+pw/2, T+ph+7);
+  }
+
+  /* --- hover --- */
+  if (hoverX !== null && n > 1){
+    const t = clamp((hoverX - L)/pw, 0, 1);
+    const i = Math.round(t*(n-1));
+    const x = toX(i), y = toY(hist[i]);
+    ctx.save();
+    ctx.strokeStyle = 'rgba(255,255,255,.22)'; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(x+.5,T); ctx.lineTo(x+.5,T+ph); ctx.stroke();
+    ctx.beginPath(); ctx.arc(x,y,4,0,6.2832);
+    ctx.fillStyle = '#fff'; ctx.fill();
+    const t1 = money(hist[i]), t2 = 'flip ' + nf(i);
+    ctx.font = '600 12px ' + getComputedStyle(document.body).getPropertyValue('--mono');
+    const bw = Math.max(ctx.measureText(t1).width, 66) + 18, bh = 40;
+    let bx = x + 12; if (bx + bw > L+pw) bx = x - 12 - bw;
+    let by = clamp(y - bh/2, T, T+ph-bh);
+    ctx.fillStyle = 'rgba(10,15,28,.94)'; ctx.strokeStyle = 'rgba(255,255,255,.14)';
+    ctx.lineWidth = 1;
+    if (ctx.roundRect){ ctx.beginPath(); ctx.roundRect(bx,by,bw,bh,8); ctx.fill(); ctx.stroke(); }
+    else { ctx.fillRect(bx,by,bw,bh); ctx.strokeRect(bx,by,bw,bh); }
+    ctx.textAlign='left'; ctx.textBaseline='top';
+    ctx.fillStyle = '#fff'; ctx.fillText(t1, bx+9, by+7);
+    ctx.font = FONT; ctx.fillStyle = 'rgba(255,255,255,.45)';
+    ctx.fillText(t2, bx+9, by+24);
+    ctx.restore();
+  }
+}
+
+/* ============================ growth curve ============================ */
+function drawGrowth(){
+  const cv = $('growthChart'); const {ctx,w,h} = setup(cv);
+  const L = 62, R = 14, T = 14, B = 30;
+  const pw = w-L-R, ph = h-T-B;
+  if (pw <= 10 || ph <= 10) return;
+
+  const p = S.p, kf = kellyF(p), gk = growth(p,kf);
+  const yMax = Math.max(gk*1.35, 0.02);
+  const yMin = -Math.max(0.06, gk*2.2);
+  const toX = f => L + f*pw;
+  const toY = g => T + ph - (clamp(g,yMin,yMax)-yMin)/(yMax-yMin)*ph;
+  const zeroY = toY(0);
+
+  /* grid + y labels (as % per flip) */
+  ctx.font = FONT; ctx.textBaseline='middle'; ctx.textAlign='right';
+  const span = yMax-yMin, raw = span/5, mag = Math.pow(10, Math.floor(Math.log10(raw)));
+  const st = (raw/mag<=1?1:raw/mag<=2?2:raw/mag<=5?5:10)*mag;
+  for (let g = Math.ceil(yMin/st)*st; g <= yMax+1e-12; g += st){
+    const y = Math.round(toY(g))+.5;
+    ctx.strokeStyle = Math.abs(g) < 1e-9 ? 'rgba(255,255,255,.2)' : 'rgba(255,255,255,.05)';
+    ctx.beginPath(); ctx.moveTo(L,y); ctx.lineTo(L+pw,y); ctx.stroke();
+    ctx.fillStyle = Math.abs(g) < 1e-9 ? 'rgba(255,255,255,.45)' : 'rgba(255,255,255,.28)';
+    const v = (Math.exp(g)-1)*100;
+    ctx.fillText((v>0?'+':'') + v.toFixed(Math.abs(v)<1?1:0) + '%', L-9, y);
+  }
+
+  /* curve points */
+  const N = Math.max(120, Math.round(pw));
+  const pts = [];
+  for (let i=0;i<=N;i++){
+    const f = i/N * 0.999;
+    pts.push([f, growth(p,f)]);
+  }
+
+  /* fills split at zero */
+  function fillRegion(positive){
+    ctx.beginPath();
+    let open = false;
+    for (const [f,g] of pts){
+      const ok = positive ? g > 0 : g < 0;
+      if (ok){
+        const x = toX(f), y = toY(g);
+        if (!open){ ctx.moveTo(x, zeroY); open = true; }
+        ctx.lineTo(x, y);
+      } else if (open){
+        ctx.lineTo(toX(f), zeroY); ctx.closePath(); open = false;
+      }
+    }
+    if (open){ ctx.lineTo(toX(pts[pts.length-1][0]), zeroY); ctx.closePath(); }
+    ctx.fillStyle = positive ? 'rgba(52,211,153,.2)' : 'rgba(251,92,114,.16)';
+    ctx.fill();
+  }
+  fillRegion(true); fillRegion(false);
+
+  /* curve */
+  ctx.beginPath();
+  let started = false;
+  for (const [f,g] of pts){
+    const y = toY(g), x = toX(f);
+    if (!started){ ctx.moveTo(x,y); started = true; } else ctx.lineTo(x,y);
+  }
+  ctx.strokeStyle = '#cfd8ea'; ctx.lineWidth = 1.8; ctx.lineJoin='round'; ctx.stroke();
+
+  /* kelly marker */
+  if (kf > 0 && gk > 0){
+    const x = toX(kf), y = toY(gk);
+    ctx.setLineDash([4,4]); ctx.strokeStyle = 'rgba(52,211,153,.55)'; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x, T+ph); ctx.stroke(); ctx.setLineDash([]);
+    ctx.beginPath(); ctx.arc(x,y,4,0,6.2832); ctx.fillStyle='#34d399'; ctx.fill();
+    ctx.strokeStyle='rgba(10,14,26,.9)'; ctx.lineWidth=1.5; ctx.stroke();
+    ctx.font = '700 10px ' + getComputedStyle(document.body).getPropertyValue('--sans');
+    ctx.fillStyle = '#34d399'; ctx.textBaseline='bottom';
+    ctx.textAlign = x > L+pw-70 ? 'right' : 'left';
+    ctx.fillText('KELLY ' + (kf*100).toFixed(0) + '%', x + (x > L+pw-70 ? -7 : 7), y-6);
+  }
+
+  /* current f marker */
+  {
+    const f = S.f, g = growth(p,f);
+    const x = toX(f), y = toY(g);
+    ctx.strokeStyle = 'rgba(110,168,254,.85)'; ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.moveTo(x+.5,T); ctx.lineTo(x+.5,T+ph); ctx.stroke();
+    ctx.beginPath(); ctx.arc(x, y, 4.5, 0, 6.2832);
+    ctx.fillStyle = '#6ea8fe'; ctx.fill();
+    ctx.strokeStyle = 'rgba(10,14,26,.9)'; ctx.lineWidth = 1.5; ctx.stroke();
+    ctx.font = '700 10px ' + getComputedStyle(document.body).getPropertyValue('--sans');
+    ctx.fillStyle = '#8fc0ff'; ctx.textBaseline = 'top';
+    ctx.textAlign = x > L+pw-58 ? 'right' : 'left';
+    ctx.fillText('YOU', x + (x > L+pw-58 ? -6 : 6), T+2);
+  }
+
+  /* x labels */
+  ctx.font = FONT; ctx.textBaseline='top'; ctx.fillStyle='rgba(255,255,255,.28)';
+  for (const f of [0,.25,.5,.75,1]){
+    ctx.textAlign = f===0 ? 'left' : f===1 ? 'right' : 'center';
+    ctx.fillText((f*100).toFixed(0)+'%', toX(f), T+ph+8);
+  }
+  ctx.textAlign='center'; ctx.fillStyle='rgba(255,255,255,.18)';
+  ctx.fillText('bet size (% of bankroll)', L+pw/2, T+ph+20);
+}
+
+/* ============================ events ============================ */
+$('pSlider').addEventListener('input', e => { S.p = +e.target.value/100; render(); });
+$('fSlider').addEventListener('input', e => { S.f = +e.target.value/100; render(); });
+
+$('flipBtn').addEventListener('click', () => {
+  stopAuto();
+  if (doFlip()){ animateCoin(S.lastHeads, true); render(); }
+});
+$('autoBtn').addEventListener('click', () => S.auto ? stopAuto() : startAuto());
+$('resetBtn').addEventListener('click', reset);
+$('mBtn').addEventListener('click', reset);
+$('mReveal').addEventListener('click', () => {
+  $('overlay').classList.remove('on');
+  render();
+  $('growthCard').scrollIntoView({behavior:'smooth', block:'center'});
+});
+$('kellyBtn').addEventListener('click', () => {
+  S.f = kellyF(S.p);
+  $('fSlider').value = Math.round(S.f*100);
+  render();
+});
+$('scaleBtn').addEventListener('click', () => { S.logScale = !S.logScale; render(); });
+
+$('speedSeg').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  [...$('speedSeg').children].forEach(x => x.classList.toggle('on', x === b));
+  S.speed = +b.dataset.s;
+  $('speedTxt').textContent = nf(S.speed) + ' flips/sec';
+});
+
+/* chart hover */
+const bc = $('bankChart');
+function hover(e){
+  const r = bc.getBoundingClientRect();
+  const cx = (e.touches ? e.touches[0].clientX : e.clientX) - r.left;
+  hoverX = cx; drawBank();
+}
+bc.addEventListener('mousemove', hover);
+bc.addEventListener('mouseleave', () => { hoverX = null; drawBank(); });
+bc.addEventListener('touchmove', e => { hover(e); e.preventDefault(); }, {passive:false});
+bc.addEventListener('touchend', () => { hoverX = null; drawBank(); });
+
+/* keyboard */
+document.addEventListener('keydown', e => {
+  if (e.target.tagName === 'INPUT' && e.key !== ' ') return;
+  const k = e.key.toLowerCase();
+  if (e.code === 'Space' || k === 'enter'){
+    e.preventDefault();
+    if (S.status !== 'play'){ reset(); return; }
+    stopAuto();
+    if (doFlip()){ animateCoin(S.lastHeads, true); render(); }
+  } else if (k === 'a'){ e.preventDefault(); S.auto ? stopAuto() : startAuto(); }
+  else if (k === 'r'){ e.preventDefault(); reset(); }
+});
+
+/* resize */
+let rt;
+const onResize = () => { clearTimeout(rt); rt = setTimeout(render, 60); };
+window.addEventListener('resize', onResize);
+if (window.ResizeObserver) new ResizeObserver(onResize).observe($('bankChart'));
+
+/* boot */
+$('pSlider').value = 60; $('fSlider').value = 20;
+render();
+})();
+</script>
+</body>
+</html>
