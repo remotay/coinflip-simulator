@@ -343,12 +343,12 @@
           <div class="ctrl">
             <div class="ctrl-top">
               <span class="ctrl-lbl">Bet size — % of bankroll</span>
-              <span class="ctrl-val" id="fVal" style="color:var(--blue)">20%</span>
+              <span class="ctrl-val" id="fVal" style="color:var(--blue)">50%</span>
             </div>
-            <input type="range" id="fSlider" min="0" max="100" step="1" value="20"
+            <input type="range" id="fSlider" min="0" max="100" step="1" value="50"
                    style="--acc:linear-gradient(90deg,#1d4ed8,#6ea8fe);--halo:rgba(110,168,254,.16)">
             <div class="ticks"><span>0%</span><span>50%</span><span>100% all-in</span></div>
-            <div class="ctrl-sub"><span id="betTxt">Next wager: $5.00</span><span id="riskTxt">Risking 20% each flip</span></div>
+            <div class="ctrl-sub"><span id="betTxt">Next wager: $12.50</span><span id="riskTxt">Risking 50% each flip</span></div>
           </div>
 
           <div class="btns">
@@ -475,7 +475,7 @@ const S = {
   bank: START, peak: START, low: START,
   hist: [START],
   flips: 0, wins: 0,
-  p: 0.60, f: 0.20,
+  p: 0.60, f: 0.50,
   auto: false, speed: 20,
   status: 'play',      // 'play' | 'won' | 'lost'
   logScale: true,
@@ -1078,7 +1078,7 @@ window.addEventListener('resize', onResize);
 if (window.ResizeObserver) new ResizeObserver(onResize).observe($('bankChart'));
 
 /* boot */
-$('pSlider').value = 60; $('fSlider').value = 20;
+$('pSlider').value = 60; $('fSlider').value = 50;
 render();
 })();
 </script>
