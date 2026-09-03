@@ -206,6 +206,24 @@
   .seg button:hover{background:rgba(255,255,255,.06);color:var(--text)}
   .seg button.on{background:rgba(110,168,254,.2);border-color:rgba(110,168,254,.4);color:#cfe0ff}
 
+  .sel{
+    -webkit-appearance:none;appearance:none;width:100%;
+    font-family:inherit;font-size:13.5px;font-weight:600;color:var(--text);
+    border:1px solid var(--line-2);border-radius:11px;padding:11px 40px 11px 14px;cursor:pointer;
+    background-color:rgba(255,255,255,.05);
+    background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'><path d='M1 1.5l5 5 5-5' fill='none' stroke='%238d97b0' stroke-width='1.8' stroke-linecap='round'/></svg>"),
+      linear-gradient(180deg,rgba(255,255,255,.09),rgba(255,255,255,.035));
+    background-repeat:no-repeat;background-position:right 14px center, 0 0;
+    box-shadow:0 3px 12px rgba(0,0,0,.28), inset 0 1px 0 rgba(255,255,255,.09);
+    transition:border-color .15s, box-shadow .15s
+  }
+  .sel:hover{border-color:rgba(255,255,255,.22)}
+  .sel:focus-visible{outline:none;border-color:rgba(110,168,254,.55);box-shadow:0 0 0 4px rgba(110,168,254,.16)}
+  .sel option{background:#0f1526;color:var(--text)}
+  .mult{color:var(--violet);font-weight:650;margin-left:4px}
+  .rows{display:flex;flex-direction:column;gap:10px}
+  .rows[hidden]{display:none}
+
   /* ---------- kelly readout ---------- */
   .kelly{
     margin:0 18px 18px;padding:14px;border-radius:12px;
@@ -341,8 +359,17 @@
           </div>
 
           <div class="ctrl">
+            <div class="ctrl-top"><span class="ctrl-lbl">Strategy</span></div>
+            <select class="sel" id="stratSel">
+              <option value="fixed" selected>Fixed fraction</option>
+              <option value="martingale">Martingale</option>
+            </select>
+            <div class="ctrl-sub"><span id="stratTxt">Wager the same fraction of your bankroll on every flip.</span></div>
+          </div>
+
+          <div class="ctrl">
             <div class="ctrl-top">
-              <span class="ctrl-lbl">Bet size — % of bankroll</span>
+              <span class="ctrl-lbl" id="fLbl">Bet size — % of bankroll</span>
               <span class="ctrl-val" id="fVal" style="color:var(--blue)">50%</span>
             </div>
             <input type="range" id="fSlider" min="0" max="100" step="1" value="50"
@@ -370,12 +397,21 @@
       </section>
 
       <section class="card reveal" id="kellyCard">
-        <div class="card-h"><span class="card-t">The Kelly Criterion</span><span class="reveal-tag">post‑mortem</span></div>
+        <div class="card-h"><span class="card-t" id="pmTitle">The Kelly Criterion</span><span class="reveal-tag">post‑mortem</span></div>
         <div class="kelly" style="margin-top:12px">
-          <div class="krow"><span class="k">Optimal bet size <span style="opacity:.6">(f* = 2p−1)</span></span><span class="v" id="kOpt" style="color:var(--green)">20%</span></div>
-          <div class="krow"><span class="k">Your growth per flip</span><span class="v" id="kGrowth">+2.03%</span></div>
-          <div class="krow"><span class="k">Best possible per flip</span><span class="v" id="kBest" style="color:var(--muted)">+2.03%</span></div>
-          <div class="krow"><span class="k">Est. flips to $1T</span><span class="v" id="kEta">1,215</span></div>
+          <div class="rows" id="kellyRows">
+            <div class="krow"><span class="k">Optimal bet size <span style="opacity:.6">(f* = 2p−1)</span></span><span class="v" id="kOpt" style="color:var(--green)">20%</span></div>
+            <div class="krow"><span class="k">Your growth per flip</span><span class="v" id="kGrowth">+2.03%</span></div>
+            <div class="krow"><span class="k">Best possible per flip</span><span class="v" id="kBest" style="color:var(--muted)">+2.03%</span></div>
+            <div class="krow"><span class="k">Est. flips to $1T</span><span class="v" id="kEta">1,215</span></div>
+          </div>
+          <div class="rows" id="martRows" hidden>
+            <div class="krow"><span class="k">Base bet</span><span class="v" id="mBase">1%</span></div>
+            <div class="krow"><span class="k">Tails in a row that bust you</span><span class="v" id="mBustLen" style="color:var(--red)">7</span></div>
+            <div class="krow"><span class="k">Odds of that streak, each sequence</span><span class="v" id="mBustP">0.16%</span></div>
+            <div class="krow"><span class="k">Expected flips until it hits</span><span class="v" id="mEta">~1,000</span></div>
+            <div class="krow"><span class="k">Your longest streak · biggest bet</span><span class="v" id="mYours">0 · $0</span></div>
+          </div>
           <div class="verdict good" id="kVerdict">Betting exactly Kelly — the fastest long-run growth possible.</div>
           <button class="kbtn" id="kellyBtn">Set bet size to Kelly (f* = 20%)</button>
         </div>
@@ -418,6 +454,7 @@
           <span class="lg"><span class="sw" style="background:var(--gold)"></span>Goal $1T</span>
           <span class="lg"><span class="sw" style="background:var(--red)"></span>Ruin $0.25</span>
           <span class="lg"><span class="sw" style="background:rgba(255,255,255,.35)"></span>Start $25</span>
+          <span class="lg"><span class="sw" style="background:var(--violet)"></span>Wager per flip</span>
           <span class="lg" style="margin-left:auto;color:var(--dim)">Hover the chart to inspect any flip</span>
         </div>
       </section>
@@ -431,7 +468,7 @@
         <div class="legend">
           <span class="lg"><span class="sw" style="background:var(--green)"></span>Positive growth</span>
           <span class="lg"><span class="sw" style="background:var(--red)"></span>Negative growth (bankroll decays)</span>
-          <span class="lg"><span class="sw" style="background:var(--blue)"></span>Your bet size</span>
+          <span class="lg" id="lgYou"><span class="sw" style="background:var(--blue)"></span>Your bet size</span>
         </div>
       </section>
 
@@ -439,7 +476,7 @@
   </div>
 
   <footer>
-    <div>Each flip pays even money: win <code>+f × bankroll</code>, lose <code>−f × bankroll</code>. Reach $1T to win, drop below $0.25 and you're out.</div>
+    <div>Each flip pays even money on whatever you wager. Reach $1T to win, drop below $0.25 and you're out.</div>
     <div class="reveal" id="footerMath" style="margin-top:5px">
       Long‑run growth per flip is <code>g = p·ln(1+f) + (1−p)·ln(1−f)</code> — maximised at <code>f* = 2p − 1</code>.
     </div>
@@ -476,6 +513,11 @@ const S = {
   hist: [START],
   flips: 0, wins: 0,
   p: 0.60, f: 0.50,
+  strategy: 'fixed',   // 'fixed' | 'martingale'
+  streak: 0,           // current run of losses
+  seqBase: 0,          // martingale: the $ base bet this sequence started from
+  maxStreak: 0, maxBet: 0,
+  bets: [],            // wager placed on each flip; bets[i] pairs with hist[i+1]
   auto: false, speed: 20,
   status: 'play',      // 'play' | 'won' | 'lost'
   logScale: true,
@@ -519,18 +561,47 @@ function growth(p,f){
 }
 const kellyF = p => Math.max(0, 2*p - 1);
 
+/* martingale: from a base of f×bankroll the wagers run 1,2,4,… so after k losses
+   you're down (2^k−1)·base and the next full-size bet is affordable while
+   (2^(k+1)−1)·base ≤ bankroll. L = straight losses that exhaust the bankroll
+   (the last one a capped all-in), pBust = chance of that per sequence, eFlips =
+   expected flips before it happens. */
+function martStats(p, f){
+  const q = 1 - p;
+  if (f <= 0) return {L: Infinity, pBust: 0, eFlips: Infinity};
+  const full  = Math.floor(Math.log2(1/f + 1));
+  const spent = f * (Math.pow(2, full) - 1);
+  const L = spent >= 1 - 1e-9 ? full : full + 1;
+  const pBust = Math.pow(q, L);
+  let eFlips;
+  if (pBust <= 0) eFlips = Infinity;
+  else if (p <= 0) eFlips = L;
+  else eFlips = (1 - (L+1)*Math.pow(q,L) + L*Math.pow(q,L+1)) / (p*pBust) + L;
+  return {L, pBust, eFlips};
+}
+
+/* what the next flip will wager under the current strategy */
+function nextBet(){
+  if (S.strategy === 'martingale' && S.streak > 0)
+    return Math.min(S.seqBase * Math.pow(2, S.streak), S.bank);
+  return S.bank * S.f;
+}
+
 /* ============================ engine ============================ */
 function doFlip(){
   if (S.status !== 'play') return false;
-  const bet = S.bank * S.f;
+  const bet = nextBet();
+  if (S.strategy === 'martingale' && S.streak === 0) S.seqBase = bet;
   const heads = Math.random() < S.p;
   S.bank = heads ? S.bank + bet : S.bank - bet;
   if (S.bank < 0) S.bank = 0;
-  if (heads) S.wins++;
+  if (heads){ S.wins++; S.streak = 0; }
+  else { S.streak++; if (S.streak > S.maxStreak) S.maxStreak = S.streak; }
+  if (bet > S.maxBet) S.maxBet = bet;
   S.flips++;
   S.lastHeads = heads;
   S.lastAmt = heads ? bet : -bet;
-  if (S.hist.length < MAX_HIST) S.hist.push(S.bank);
+  if (S.hist.length < MAX_HIST){ S.hist.push(S.bank); S.bets.push(bet); }
   else S.hist[S.hist.length-1] = S.bank;
   if (S.bank > S.peak) S.peak = S.bank;
   if (S.bank < S.low)  S.low  = S.bank;
@@ -547,13 +618,22 @@ function finish(kind){
   $('modal').className = 'modal ' + (won ? 'win' : 'lose');
   $('mIcon').textContent = won ? '🏆' : '💀';
   $('mTitle').textContent = won ? 'You hit $1 trillion.' : 'Wiped out.';
-  const g = growth(S.p, S.f), kf = kellyF(S.p);
+  const g = growth(S.p, S.f), kf = kellyF(S.p), mart = S.strategy === 'martingale';
   let msg;
   if (won){
     /* no theory on a win — let them keep experimenting */
     msg = `Bankroll grew <b>${nf(Math.round(S.bank/START))}×</b> in <b>${nf(S.flips)}</b> flips at a
-           <b>${(S.f*100).toFixed(0)}%</b> bet size. Now change the bet size — or the coin — and see how
+           <b>${(S.f*100).toFixed(0)}%</b> ${mart ? 'base bet' : 'bet size'}. Now change the bet size — or the coin — and see how
            many flips it takes next time.`;
+  } else if (mart){
+    const ms = martStats(S.p, S.f);
+    msg = `You fell below <b>$0.25</b> after <b>${nf(S.flips)}</b> flips.` +
+      (S.p <= 0.5 ? ' Martingale can\'t create an edge where the coin has none —' : ' Martingale doesn\'t change the odds of a single flip —') +
+      ` it just saves your losses up for one streak. From a <b>${(S.f*100).toFixed(0)}%</b> base bet,
+        <b>${ms.L}</b> tails in a row wipes you out` +
+      (isFinite(ms.eFlips) ? `, and on this coin that comes around every <b>~${nf(Math.round(ms.eFlips))}</b> flips on average.` : '.') +
+      ` Your final streak ran <b>${S.streak}</b> losses; the last wager was <b>${money(Math.abs(S.lastAmt))}</b>` +
+      (S.bank <= 0 ? ' — everything you had.' : '.');
   } else {
     msg = `You fell below <b>$0.25</b> after <b>${nf(S.flips)}</b> flips.` +
       (S.p <= 0.5
@@ -590,6 +670,7 @@ function reset(){
   S.bank = S.peak = S.low = START;
   S.hist = [START];
   S.flips = 0; S.wins = 0;
+  S.streak = 0; S.seqBase = 0; S.maxStreak = 0; S.maxBet = 0; S.bets = [];
   S.status = 'play'; S.lastHeads = null;
   stopAuto();
   $('overlay').classList.remove('on');
@@ -649,6 +730,7 @@ function animateCoin(heads, animate){
 /* ============================ rendering ============================ */
 function render(){
   const p = S.p, f = S.f, kf = kellyF(p), g = growth(p,f), gb = growth(p,kf);
+  const mart = S.strategy === 'martingale';
 
   /* sliders */
   $('pVal').textContent = (p*100).toFixed(0) + '%';
@@ -658,10 +740,35 @@ function render(){
   const edge = 2*p - 1;
   $('edgeTxt').innerHTML = 'Edge: <span style="color:'+(edge>0?'var(--green)':edge<0?'var(--red)':'var(--muted)')+
     '">' + (edge>=0?'+':'') + (edge*100).toFixed(1) + '%</span>';
-  $('betTxt').textContent  = 'Next wager: ' + money(S.bank*f);
-  $('riskTxt').textContent = f>=1 ? 'All‑in — one tails ends it' : 'Risking ' + (f*100).toFixed(0) + '% each flip';
+  $('fLbl').textContent = mart ? 'Base bet — % of bankroll' : 'Bet size — % of bankroll';
+  $('stratTxt').textContent = mart
+    ? 'Double the wager after every loss; back to the base bet after a win.'
+    : 'Wager the same fraction of your bankroll on every flip.';
+  const nb = nextBet();
+  if (mart && S.streak > 0){
+    const allIn = nb >= S.bank - 1e-9, m = S.seqBase > 0 ? nb/S.seqBase : 0;
+    $('betTxt').innerHTML = 'Next wager: ' + money(nb) +
+      ' <span class="mult">' + (allIn ? 'all‑in' : m.toFixed(0) + '× base') + '</span>';
+    $('riskTxt').textContent = S.streak + (S.streak === 1 ? ' loss' : ' losses') + ' in a row';
+  } else {
+    $('betTxt').textContent  = 'Next wager: ' + money(nb);
+    $('riskTxt').textContent = f>=1 ? 'All‑in — one tails ends it'
+      : mart ? 'Doubles after each loss' : 'Risking ' + (f*100).toFixed(0) + '% each flip';
+  }
 
-  /* kelly panel */
+  /* post-mortem panel: kelly rows or martingale rows */
+  $('pmTitle').textContent = mart ? 'The Martingale' : 'The Kelly Criterion';
+  $('kellyRows').hidden = mart; $('martRows').hidden = !mart;
+  $('lgYou').style.display = mart ? 'none' : '';
+  const ms = martStats(p, f);
+  if (mart){
+    $('mBase').textContent = (f*100).toFixed(0) + '%';
+    $('mBustLen').textContent = isFinite(ms.L) ? ms.L : '—';
+    $('mBustP').textContent = ms.pBust <= 0 ? '0%' : ms.pBust*100 < 0.01 ? '<0.01%' : (ms.pBust*100).toFixed(2) + '%';
+    $('mEta').textContent = isFinite(ms.eFlips) ? '~' + nf(Math.round(ms.eFlips)) : 'never';
+    $('mEta').style.color = isFinite(ms.eFlips) ? 'var(--red)' : 'var(--green)';
+    $('mYours').textContent = S.maxStreak + ' · ' + money(S.maxBet);
+  }
   $('kOpt').textContent = (kf*100).toFixed(0) + '%';
   $('kOpt').style.color = kf > 0 ? 'var(--green)' : 'var(--red)';
   const pct = x => (isFinite(x) ? ((Math.exp(x)-1)*100) : -100);
@@ -678,7 +785,28 @@ function render(){
 
   const v = $('kVerdict');
   const over = f - kf;
-  if (p <= 0.5){
+  if (mart){
+    const odds = ms.pBust*100 < 0.01 ? 'under 0.01%' : (ms.pBust*100).toFixed(2) + '%';
+    const when = isFinite(ms.eFlips) ? ', so it arrives roughly every <b>' + nf(Math.round(ms.eFlips)) + ' flips</b> on average' : '';
+    if (f === 0){
+      v.className = 'verdict warn';
+      v.innerHTML = 'Base bet is <b>0%</b> — doubling nothing is still nothing. Bankroll never moves.';
+    } else if (p >= 1){
+      v.className = 'verdict good';
+      v.innerHTML = 'A coin that never lands tails can\'t produce a losing streak. Martingale is safe here — but so is everything else.';
+    } else if (p <= 0.5){
+      v.className = 'verdict bad';
+      v.innerHTML = '<b>Martingale can\'t create an edge.</b> Every flip still has expected value of zero or less; doubling only changes ' +
+        '<em>when</em> you lose, not <em>whether</em>. <b>' + ms.L + ' tails</b> in a row exhausts a ' + (f*100).toFixed(0) +
+        '% base — a ' + odds + ' chance every sequence' + when + '.';
+    } else {
+      v.className = 'verdict bad';
+      v.innerHTML = '<b>Martingale doesn\'t change the odds — it repackages them.</b> Many small wins, then one streak takes it all. ' +
+        'From a ' + (f*100).toFixed(0) + '% base, <b>' + ms.L + ' tails</b> in a row exhausts your bankroll: a ' + odds +
+        ' chance every sequence' + when + '. The fixed fraction that actually compounds this coin is Kelly at <b>' +
+        (kf*100).toFixed(0) + '%</b>.';
+    }
+  } else if (p <= 0.5){
     v.className = 'verdict bad';
     v.innerHTML = p === 0.5
       ? '<b>Fair coin, no edge.</b> Every positive bet size has zero or negative growth — you can only lose slowly, then fast.'
@@ -702,7 +830,7 @@ function render(){
     v.innerHTML = '<b>Over‑betting past the point of no return.</b> Even with a ' + (edge*100).toFixed(0) +
       '% edge, this bet size makes your expected growth negative — ruin is the near‑certain outcome.';
   }
-  $('kellyBtn').textContent = 'Set bet size to Kelly (f* = ' + (kf*100).toFixed(0) + '%)';
+  $('kellyBtn').textContent = (mart ? 'Switch to fixed fraction at Kelly (f* = ' : 'Set bet size to Kelly (f* = ') + (kf*100).toFixed(0) + '%)';
 
   /* stats */
   $('sBank').textContent = money(S.bank);
@@ -868,6 +996,17 @@ function drawBank(){
     ctx.globalAlpha = 1; ctx.lineWidth = 1.7; ctx.stroke();
   }
 
+  /* wager per flip — under martingale the doubling staircase is the whole show */
+  if (S.bets.length > 1){
+    const bp = sample(S.bets, Math.max(200, Math.round(pw*1.4)));
+    ctx.beginPath();
+    for (let i=0;i<bp.length;i++){
+      const x = toX(bp[i][0]+1), y = toY(bp[i][1]);   // bets[i] was placed on flip i+1
+      i ? ctx.lineTo(x,y) : ctx.moveTo(x,y);
+    }
+    ctx.strokeStyle = 'rgba(167,139,250,.8)'; ctx.lineWidth = 1.2; ctx.lineJoin = 'round'; ctx.stroke();
+  }
+
   /* head dot */
   if (n >= 1){
     const hx = toX(n-1), hy = toY(hist[n-1]);
@@ -897,9 +1036,11 @@ function drawBank(){
     ctx.beginPath(); ctx.moveTo(x+.5,T); ctx.lineTo(x+.5,T+ph); ctx.stroke();
     ctx.beginPath(); ctx.arc(x,y,4,0,6.2832);
     ctx.fillStyle = '#fff'; ctx.fill();
-    const t1 = money(hist[i]), t2 = 'flip ' + nf(i);
+    const t1 = money(hist[i]);
+    const t2 = 'flip ' + nf(i) + (i > 0 && S.bets[i-1] !== undefined ? ' · bet ' + moneyShort(S.bets[i-1]) : '');
+    ctx.font = FONT; const w2 = ctx.measureText(t2).width;
     ctx.font = '600 12px ' + getComputedStyle(document.body).getPropertyValue('--mono');
-    const bw = Math.max(ctx.measureText(t1).width, 66) + 18, bh = 40;
+    const bw = Math.max(ctx.measureText(t1).width, w2, 66) + 18, bh = 40;
     let bx = x + 12; if (bx + bw > L+pw) bx = x - 12 - bw;
     let by = clamp(y - bh/2, T, T+ph-bh);
     ctx.fillStyle = 'rgba(10,15,28,.94)'; ctx.strokeStyle = 'rgba(255,255,255,.14)';
@@ -991,8 +1132,8 @@ function drawGrowth(){
     ctx.fillText('KELLY ' + (kf*100).toFixed(0) + '%', x + (x > L+pw-70 ? -7 : 7), y-6);
   }
 
-  /* current f marker */
-  {
+  /* current f marker — fixed fraction only; a martingale wager isn't a fixed f */
+  if (S.strategy !== 'martingale'){
     const f = S.f, g = growth(p,f);
     const x = toX(f), y = toY(g);
     ctx.strokeStyle = 'rgba(110,168,254,.85)'; ctx.lineWidth = 1.5;
@@ -1033,8 +1174,15 @@ $('mReveal').addEventListener('click', () => {
   $('growthCard').scrollIntoView({behavior:'smooth', block:'center'});
 });
 $('kellyBtn').addEventListener('click', () => {
+  S.strategy = 'fixed'; $('stratSel').value = 'fixed';
+  S.streak = 0; S.seqBase = 0;
   S.f = kellyF(S.p);
   $('fSlider').value = Math.round(S.f*100);
+  render();
+});
+$('stratSel').addEventListener('change', e => {
+  S.strategy = e.target.value;
+  S.streak = 0; S.seqBase = 0;   // a fresh sequence starts under the new rules
   render();
 });
 $('scaleBtn').addEventListener('click', () => { S.logScale = !S.logScale; render(); });
@@ -1060,6 +1208,7 @@ bc.addEventListener('touchend', () => { hoverX = null; drawBank(); });
 
 /* keyboard */
 document.addEventListener('keydown', e => {
+  if (e.target.tagName === 'SELECT') return;
   if (e.target.tagName === 'INPUT' && e.key !== ' ') return;
   const k = e.key.toLowerCase();
   if (e.code === 'Space' || k === 'enter'){
@@ -1078,7 +1227,7 @@ window.addEventListener('resize', onResize);
 if (window.ResizeObserver) new ResizeObserver(onResize).observe($('bankChart'));
 
 /* boot */
-$('pSlider').value = 60; $('fSlider').value = 50;
+$('pSlider').value = 60; $('fSlider').value = 50; $('stratSel').value = 'fixed';
 render();
 })();
 </script>

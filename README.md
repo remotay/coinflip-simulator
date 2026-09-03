@@ -10,6 +10,13 @@ and you're out. Two sliders are the whole game:
 
 Flip one at a time, or turn on auto-flip (up to 1,200 flips/sec) and watch the bankroll chart compound.
 
+A **Strategy** dropdown picks how the bet slider is applied:
+
+- **Fixed fraction** — wager the same fraction of your bankroll on every flip.
+- **Martingale** — the slider sets a *base* bet; every loss doubles the wager, every win resets it to base.
+  When the doubled wager exceeds what you have, you go all-in. The chart draws the wager on every flip
+  alongside the bankroll, so the doubling staircase is visible each time a streak builds.
+
 ## The point
 
 Most people set a big edge, bet most of their bankroll, and go broke in a dozen flips. A 55% coin is a
